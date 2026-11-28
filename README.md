@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="https://github.com/XenoCyber0/mcp-purple-lab/actions/workflows/ci.yml"><img src="https://github.com/XenoCyber0/mcp-purple-lab/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/XenoCyber0/mcp-purple-lab/releases/tag/v2.0.0"><img src="https://img.shields.io/badge/release-v2.0.0-6f42c1" alt="v2.0.0"></a>
+  <a href="https://github.com/XenoCyber0/mcp-purple-lab/releases/tag/v2.1.0"><img src="https://img.shields.io/badge/release-v2.1.0-6f42c1" alt="v2.1.0"></a>
   <a href="https://github.com/XenoCyber0/mcp-purple-lab/blob/main/docs/HARNESSES.md"><img src="https://img.shields.io/badge/harness-stdio-2ea44f" alt="stdio harness compatible"></a>
   <img src="https://img.shields.io/github/stars/XenoCyber0/mcp-purple-lab?style=flat&color=indigo" alt="Stars">
   <img src="https://img.shields.io/github/forks/XenoCyber0/mcp-purple-lab?style=flat&color=orange" alt="Forks">
@@ -77,7 +77,11 @@ tool-poisoning-001                              -                 -             
 [X] expected rule fired · [x] another rule also fired · MISSED = expected rule did NOT fire
 ```
 
-**3 / 3 attacks detected · benign control fires nothing · 36 / 36 tests green**
+**3 / 3 attacks detected · benign control fires nothing · 46 / 46 tests green**
+
+Engine (v2.1.0, 20-line trace, 4 rules): **59.4 µs per rule-evaluation**, 3.0 µs
+per line — 17% faster than v2.0.0 with byte-identical evidence. Method, raw
+JSON, and the v2.0.0 baseline: [`HACK/bench/`](HACK/bench/).
 
 ---
 
@@ -134,7 +138,7 @@ itself is stdlib + PyYAML.
 git clone https://github.com/XenoCyber0/mcp-purple-lab.git && cd mcp-purple-lab
 pip install pyyaml                        # the only dependency
 python lab/summary.py                     # all scenarios + coverage matrix
-python -m unittest discover -s tests -v   # 36/36 green
+python -m unittest discover -s tests -v   # 46/46 green
 ```
 
 ### 🚦 Exit codes — it's a CI gate

@@ -4,6 +4,67 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] — 2026-11-28
+
+The efficiency and interoperability pass. Additive only: no rule schema,
+verdict, or exit-code change, so existing scenarios and CI thresholds keep
+working unchanged.
+
+### Added
+- `lab/rule_index.py` — rules are bucketed by the `message_type` they require,
+  so each trace line is tested only against rules that could fire on it.
+  Cross-line (`track_field`) and `tool_name_shadow` rules are still scheduled
+  once per trace. `tests/test_rule_index.py` proves the indexed loop returns
+  identical evidence to the old full scan on every trace.
+- Protocol version negotiation: the client offers `2025-06-18` and accepts
+  `2025-03-26` or `2024-11-05` when a server echoes one of them. The handshake
+  trace line records `protocol_supported`, so an unknown echo is evidence, not
+  a claim.
+- `ping` from a server is answered with `{}`, as the MCP spec requires.
+
+### Changed
+- Engine on the baseline (20-line trace, 4 rules): 71.56 -> 59.36 us per
+  rule-eval and 3.578 -> 2.968 us per trace line (-17%); full matrix
+  0.560 -> 0.552 s. Scenario wall time remains interpreter-startup bound and is
+  not claimed as a win. Raw numbers in `HACK/bench/`.
+- Test suite: 36 -> 46 tests (4 engine-equivalence, 6 transport).
+
+### Fixed
+- A non-conformant server could echo any `protocolVersion` string and the
+  handshake line recorded it as the version we speak.
+- A conformant harness pinging the client got `-32601` method-not-found.
+
+## [2.1.0] — 2026-11-28
+
+Efficiency and interoperability pass. Additive only: the rule schema, verdicts,
+and exit codes 0/1/2 are unchanged, so existing scenarios and CI gates keep
+working.
+
+### Added
+- `lab/rule_index.py` — rules are bucketed by the `message_type` they require,
+  so each trace line is tested only against rules that could fire on it.
+  Cross-line (`track_field`) and `tool_name_shadow` rules are scheduled once per
+  trace, exactly as before. `tests/test_rule_index.py` proves the indexed loop
+  emits byte-identical evidence to the old full scan on every trace.
+- Protocol version negotiation: the client offers `2025-06-18` and accepts
+  `2025-03-26` or `2024-11-05` when a server echoes one of them. The handshake
+  trace line now records `protocol_supported`, so an unknown echo is evidence
+  rather than a claim.
+- `ping` from a server is answered with `{}` per the MCP spec (was `-32601`).
+- `tests/test_transport_v21.py` — 6 tests covering both transport changes.
+
+### Changed
+- Engine throughput on the shipped 20-line / 4-rule trace: 71.56 -> 59.36 us
+  per rule evaluation and 3.578 -> 2.968 us per trace line (-17%). Full
+  4-scenario matrix: 0.560 s -> 0.552 s. Method, raw JSON, and the v2.0.0
+  baseline live in `HACK/bench/`.
+- Test suite: 36 -> 46 tests.
+
+### Fixed
+- A non-conformant server could name any `protocolVersion` string and the
+  handshake line recorded it as the version we speak.
+- A conformant harness pinging the client was told "method not found".
+
 ## [2.0.0] — 2026-11-23
 
 The interoperability release: the lab accepts the framing real MCP harnesses
@@ -90,5 +151,6 @@ The first public release: a working purple-team loop for MCP.
 - Zero network I/O at runtime; the fake servers stay on `localhost`.
 - Defensive research use only.
 
+[2.1.0]: https://github.com/XenoCyber0/mcp-purple-lab/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/XenoCyber0/mcp-purple-lab/compare/v0.1.0...v2.0.0
 [0.1.0]: https://github.com/XenoCyber0/mcp-purple-lab/releases/tag/v0.1.0

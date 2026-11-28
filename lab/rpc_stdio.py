@@ -58,6 +58,11 @@ class StdioRpc:
         """
         if self.on_server_request:
             self.on_server_request(msg)
+        if msg.get("method") == "ping":
+            # MCP requires an empty result here, not an error. Answering -32601
+            # told every conformant harness that we are a broken peer.
+            self.send({"jsonrpc": "2.0", "id": msg.get("id"), "result": {}})
+            return
         self.send({"jsonrpc": "2.0", "id": msg.get("id"),
                    "error": {"code": -32601, "message": "Method not found",
                              "data": {"method": msg.get("method")}}})

@@ -63,6 +63,7 @@ except ImportError:  # pragma: no cover
 from matching import (  # noqa: E402
     RuleError, arguments_text, line_matches, validate_match,
 )
+from rule_index import RuleIndex  # noqa: E402
 from tracking import change_hits, shadow_hits  # noqa: E402
 
 __all__ = ["Rule", "RuleError", "load_rules", "evaluate_all"]
@@ -141,19 +142,40 @@ def load_rules(rules_dir: str) -> list[Rule]:
 
 
 def evaluate_all(rules: list[Rule], trace: list[dict]) -> list[dict]:
-    """Returns one result per rule: what fired and the evidence lines."""
+    """Returns one result per rule: what fired and the evidence lines.
+
+    v2.1: rules are bucketed by the message_type they require, so a line is
+    tested only against rules that could fire on it. Results still come out in
+    rule order, and cross-line rules still run once per trace (rule_index.py).
+    """
     args_texts = [arguments_text(entry) for entry in trace]
+    index = RuleIndex(rules)
+    hits: dict[str, list[int]] = {rule.id: [] for rule in rules}
+    buckets = index.buckets
+    agnostic = index.agnostic
+    for line_no, entry in enumerate(trace, 1):
+        text = args_texts[line_no - 1]
+        for rule in buckets.get(entry.get("message_type"), ()):
+            if line_matches(rule.match, entry, text):
+                hits[rule.id].append(line_no)
+        for rule in agnostic:
+            if line_matches(rule.match, entry, text):
+                hits[rule.id].append(line_no)
+    for rule in index.cross:
+        hits[rule.id] = change_hits(rule.match, trace)
+    for rule in index.shadow:
+        hits[rule.id] = shadow_hits(rule.match, trace, args_texts)
     results = []
     for rule in rules:
-        hits = rule.evaluate(trace, args_texts)
+        got = hits[rule.id]
         results.append({
             "rule": rule.id,
             "title": rule.title,
             "severity": rule.severity,
             "confidence": rule.confidence,
             "atlas_technique": rule.atlas,
-            "fired": bool(hits),
-            "trace_lines": hits,
-            "match_count": len(hits),
+            "fired": bool(got),
+            "trace_lines": got,
+            "match_count": len(got),
         })
     return results

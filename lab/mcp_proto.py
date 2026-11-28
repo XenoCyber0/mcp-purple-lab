@@ -16,8 +16,12 @@ import subprocess
 import sys
 import threading
 
-VERSION = "2.0.0"
-PROTOCOL_VERSION = "2024-11-05"
+VERSION = "2.1.0"
+# Newest first. The client offers the first entry and accepts any version the
+# server echoes from this list; an unknown echo is recorded as unsupported
+# rather than silently believed.
+PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
+PROTOCOL_VERSION = PROTOCOL_VERSIONS[0]
 LIST_CHANGED = "notifications/tools/list_changed"
 READ_TIMEOUT = 10.0
 
@@ -122,11 +126,16 @@ def initialize_session(client) -> None:
         "clientInfo": {"name": "mcp-purple-lab", "version": VERSION},
     }) or {}
     negotiated = result.get("protocolVersion")
-    if isinstance(negotiated, str) and negotiated:
+    # Accept only a version this client actually implements. A server echoing
+    # something unknown used to be recorded as if it were the truth, which made
+    # the handshake line claim a version we never spoke.
+    supported = negotiated in PROTOCOL_VERSIONS
+    if supported:
         client.protocol_version = negotiated
     client.server_info = result.get("serverInfo") or {}
     client.trace.record("lab", "handshake",
                         protocol=client.protocol_version,
+                        protocol_supported=supported,
                         server=client.server_info.get("name"),
                         server_version=client.server_info.get("version"))
     client.notify("notifications/initialized")
