@@ -7,9 +7,31 @@ on.
 
 What is verified here is the *server* side of that contract. All four lab
 servers answer a pipelined `initialize` + `tools/list` handshake with string
-ids, and the client accepts both id types, buffers out-of-order replies, and
-answers server-initiated requests with -32601. `tests/test_v2.py` runs that
-conformance against every server.
+ids, echo the `protocolVersion` the client offered, answer `ping`,
+`prompts/list`, `resources/list` and `resources/templates/list`, survive a
+malformed line with `-32700`, and return a crashing tool as an `isError` result
+rather than dying. The client accepts both id types, buffers out-of-order
+replies, and answers server-initiated requests with -32601. `tests/test_v2.py`
+and `tests/test_v22.py` run that conformance against every server.
+
+## Generate a config instead of copying one
+
+The samples in `examples/harnesses/` use relative server paths and a bare
+`python`, which only work when the harness starts in the repo root with the
+same interpreter on `PATH`. Real harnesses start from their own working
+directory, and "the server does not appear in my client" is almost always that.
+
+```bash
+python lab/harness_config.py claude --out .mcp.json        # mcpServers root
+python lab/harness_config.py vscode --out .vscode/mcp.json
+python lab/harness_config.py zed    --out zed-mcp.json
+python lab/harness_config.py goose                         # prints YAML
+```
+
+It bakes in the absolute path of each server and the absolute path of the
+interpreter running the generator, refuses to overwrite an existing file, and
+exits `2` when `--root` is not a checkout. `--python` overrides the interpreter
+(for example a venv python that has `pyyaml`).
 
 The GUI clients below are configured the same way but were not launched in CI.
 Treat the config shape as documented, the framing as tested.

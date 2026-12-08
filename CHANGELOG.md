@@ -4,35 +4,53 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.1.0] — 2026-11-28
+## [2.1.1] — 2026-12-08
 
-The efficiency and interoperability pass. Additive only: no rule schema,
-verdict, or exit-code change, so existing scenarios and CI thresholds keep
-working unchanged.
+Hardening and harness-compatibility pass. Every attack, rule, verdict and exit
+code is unchanged, and the traces differ only in the echoed `protocolVersion`.
 
 ### Added
-- `lab/rule_index.py` — rules are bucketed by the `message_type` they require,
-  so each trace line is tested only against rules that could fire on it.
-  Cross-line (`track_field`) and `tool_name_shadow` rules are still scheduled
-  once per trace. `tests/test_rule_index.py` proves the indexed loop returns
-  identical evidence to the old full scan on every trace.
-- Protocol version negotiation: the client offers `2025-06-18` and accepts
-  `2025-03-26` or `2024-11-05` when a server echoes one of them. The handshake
-  trace line records `protocol_supported`, so an unknown echo is evidence, not
-  a claim.
-- `ping` from a server is answered with `{}`, as the MCP spec requires.
+- `lab/servers/_mcp_core.py` — one stdio JSON-RPC runtime shared by all four lab
+  servers: version echo, `ping`, `prompts/list`, `resources/list`,
+  `resources/templates/list`, `logging/setLevel`, `-32700` on a malformed line,
+  `-32602` on an unknown tool, and an `isError` result when a tool raises. Each
+  server is now a 40–70-line class of attack behaviour instead of a fourth copy
+  of the same wire loop.
+- `lab/harness_config.py` — emits `mcpServers` (Claude Desktop/Code, Cursor,
+  Windsurf, Cline, Continue, Roo), VS Code `servers`, Zed `context_servers`, and
+  Goose `extensions` configs with absolute server paths and the absolute
+  interpreter that is running the generator. Refuses to overwrite an existing
+  file, so `--out` is safe to re-run.
+- `tests/test_v22.py` — 12 tests: version echo, standard methods, malformed-line
+  survival, tool-crash containment, notification silence, harness-config
+  round-trip, and `TraceFacts` parity with the standalone name walker.
 
 ### Changed
-- Engine on the baseline (20-line trace, 4 rules): 71.56 -> 59.36 us per
-  rule-eval and 3.578 -> 2.968 us per trace line (-17%); full matrix
-  0.560 -> 0.552 s. Scenario wall time remains interpreter-startup bound and is
-  not claimed as a win. Raw numbers in `HACK/bench/`.
-- Test suite: 36 -> 46 tests (4 engine-equivalence, 6 transport).
+- Engine: the per-trace facts (serialized arguments, `tools/list.result` and
+  `tools/call.result` line indexes, the advertised name set) are computed once
+  per trace and shared by every rule. Before this, each cross-line rule walked
+  the trace again, so cost grew with rules × lines. 20-line / 4-rule trace, both
+  trees measured back-to-back on the same machine: 56.5 -> 43.4 µs per
+  `evaluate_all` iteration (-23%), 14.1 -> 10.9 µs per rule. Evidence stays
+  byte-identical; `tests/test_rule_index.py` still proves it.
+- Servers echo the `protocolVersion` the client offered (from the client's
+  supported set) instead of hardcoding `2024-11-05`.
+- Test suite: 46 -> 58 tests.
 
 ### Fixed
-- A non-conformant server could echo any `protocolVersion` string and the
-  handshake line recorded it as the version we speak.
-- A conformant harness pinging the client got `-32601` method-not-found.
+- Servers answered `-32601` to `ping`, `prompts/list`, `resources/list`,
+  `resources/templates/list` and `logging/setLevel`. Every harness sends at
+  least one of these during startup, and a `-32601` there is enough for some
+  clients to drop the server.
+- A tool that raised returned a JSON-RPC `-32603` error. Harnesses render that
+  as a transport fault; it is now a tool result with `isError: true`, so the
+  session — and the rest of the scenario — survives.
+- Server imports resolved `_mcp_core` only through `sys.path[0]`, which is the
+  interpreter's directory under `-I`/isolated launches; the runtime is now found
+  relative to the server file, so absolute-path harness entries work.
+- `README.md` coverage matrix was a release behind (it predated the v2.1.0
+  handshake line, so every cited trace line was off by one). `CHANGELOG.md` had
+  a duplicated 2.1.0 section.
 
 ## [2.1.0] — 2026-11-28
 

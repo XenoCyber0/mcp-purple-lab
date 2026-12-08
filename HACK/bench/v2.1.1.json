@@ -1,0 +1,19 @@
+{
+  "schema": "mcp-purple-lab.bench/1",
+  "label": "v2.1.1",
+  "commit": "3a21578",
+  "platform": "Windows-10-10.0.26200-SP0",
+  "python": "3.11.9",
+  "trace": "schema-rugpull-001.trace.jsonl",
+  "trace_lines": 20,
+  "rules": 4,
+  "engine_us_per_eval": 42.79,
+  "engine_us_per_line": 2.139,
+  "matrix_s": 0.565,
+  "scenarios_s": {
+    "benign_control.yaml": 0.286,
+    "confused_deputy.yaml": 0.279,
+    "schema_rugpull.yaml": 0.302,
+    "tool_poisoning.yaml": 0.308
+  }
+}

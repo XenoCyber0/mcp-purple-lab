@@ -37,7 +37,9 @@ and the report proves whether the defense actually fired.
    constraint as call-anything: the whole lab runs offline in CI.
 
 8. **Small files, focused commits.** Servers under ~120 lines, run.py under
-   ~200. If it grows, split it.
+   ~200. If it grows, split it. The shared stdio runtime lives in
+   `lab/servers/_mcp_core.py` -- a server file is attack behaviour, never
+   another copy of the JSON-RPC loop.
 
 ## The contract in one table
 
@@ -48,6 +50,7 @@ and the report proves whether the defense actually fired.
 | validate the lab | `python -m unittest discover -s tests -v` |
 | add an attack | new server in `lab/servers/` + scenario YAML + expected rule |
 | add a detection | new rule YAML in `lab/rules/` (match keys: see engine docstring) |
+| point a real client at the lab | `python lab/harness_config.py <claude\|vscode\|zed\|goose> --out <file>` |
 
 ## Roles (for multi-agent work)
 

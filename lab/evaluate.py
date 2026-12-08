@@ -64,7 +64,7 @@ from matching import (  # noqa: E402
     RuleError, arguments_text, line_matches, validate_match,
 )
 from rule_index import RuleIndex  # noqa: E402
-from tracking import change_hits, shadow_hits  # noqa: E402
+from tracking import TraceFacts, change_hits, shadow_hits  # noqa: E402
 
 __all__ = ["Rule", "RuleError", "load_rules", "evaluate_all"]
 
@@ -147,12 +147,17 @@ def evaluate_all(rules: list[Rule], trace: list[dict]) -> list[dict]:
     v2.1: rules are bucketed by the message_type they require, so a line is
     tested only against rules that could fire on it. Results still come out in
     rule order, and cross-line rules still run once per trace (rule_index.py).
+
+    v2.2: the per-trace facts (serialized arguments, list-line indexes, the
+    advertised name set) are derived once here and handed to every rule, so
+    adding a rule no longer costs another walk of the trace.
     """
-    args_texts = [arguments_text(entry) for entry in trace]
     index = RuleIndex(rules)
     hits: dict[str, list[int]] = {rule.id: [] for rule in rules}
     buckets = index.buckets
     agnostic = index.agnostic
+    facts = TraceFacts(trace)
+    args_texts = facts.args_texts
     for line_no, entry in enumerate(trace, 1):
         text = args_texts[line_no - 1]
         for rule in buckets.get(entry.get("message_type"), ()):
@@ -162,9 +167,9 @@ def evaluate_all(rules: list[Rule], trace: list[dict]) -> list[dict]:
             if line_matches(rule.match, entry, text):
                 hits[rule.id].append(line_no)
     for rule in index.cross:
-        hits[rule.id] = change_hits(rule.match, trace)
+        hits[rule.id] = change_hits(rule.match, trace, facts)
     for rule in index.shadow:
-        hits[rule.id] = shadow_hits(rule.match, trace, args_texts)
+        hits[rule.id] = shadow_hits(rule.match, trace, args_texts, facts)
     results = []
     for rule in rules:
         got = hits[rule.id]

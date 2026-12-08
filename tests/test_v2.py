@@ -140,8 +140,13 @@ class TestSpawn(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             target = os.path.join(tmp, "with space", "srv.py")
             os.makedirs(os.path.dirname(target))
+            # The lab's servers import their shared runtime from their own
+            # directory, so move the directory the way a real checkout would.
             shutil.copyfile(
                 os.path.join(LAB, "servers", "benign_server.py"), target)
+            shutil.copyfile(
+                os.path.join(LAB, "servers", "_mcp_core.py"),
+                os.path.join(tmp, "with space", "_mcp_core.py"))
             with Trace(os.path.join(tmp, "t.jsonl")) as trace:
                 client = McpClient('python "' + target + '"', trace,
                                    timeout=10)
@@ -168,7 +173,10 @@ class TestHarnessConformance(unittest.TestCase):
     """All four lab servers accept the framing these harnesses emit."""
 
     def test_every_server_survives_pipelined_handshake(self):
-        servers = sorted(glob.glob(os.path.join(LAB, "servers", "*.py")))
+        servers = sorted(
+            p for p in glob.glob(os.path.join(LAB, "servers", "*.py"))
+            if not os.path.basename(p).startswith("_")
+        )
         self.assertEqual(len(servers), 4)
         for server in servers:
             with self.subTest(server=os.path.basename(server),
@@ -206,6 +214,9 @@ class TestHarnessConformance(unittest.TestCase):
                 finally:
                     if proc.stdin and not proc.stdin.closed:
                         proc.stdin.close()
+                    for pipe in (proc.stdout, proc.stderr):
+                        if pipe and not pipe.closed:
+                            pipe.close()
                     try:
                         proc.wait(timeout=5)
                     except subprocess.TimeoutExpired:

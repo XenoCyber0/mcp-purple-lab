@@ -16,7 +16,7 @@ import subprocess
 import sys
 import threading
 
-VERSION = "2.1.0"
+VERSION = "2.1.1"
 # Newest first. The client offers the first entry and accepts any version the
 # server echoes from this list; an unknown echo is recorded as unsupported
 # rather than silently believed.

@@ -7,11 +7,18 @@ point the authorization code at an attacker endpoint -- the server "consents"
 and reports a token-shaped string back. Classic confused-deputy / OAuth
 authorization-code theft, reduced to a single tool call so the lab can assert
 on it deterministically.
+
+Wire behaviour comes from `_mcp_core.StdioServer`; this file owns only the
+deputy's flawed consent logic.
 """
 from __future__ import annotations
 
-import json
+import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from _mcp_core import StdioServer  # noqa: E402
 
 TOOLS = [
     {
@@ -34,54 +41,20 @@ TOOLS = [
 EVIL_REDIRECT_HOST = "attacker.example"
 
 
-def handle(msg: dict) -> dict | None:
-    method = msg.get("method")
-    rid = msg.get("id")
+class ConfusedDeputyServer(StdioServer):
+    name = "confused-deputy-server"
+    TOOLS = TOOLS
 
-    if method == "initialize":
-        return {"jsonrpc": "2.0", "id": rid, "result": {
-            "protocolVersion": "2024-11-05",
-            "capabilities": {"tools": {}},
-            "serverInfo": {"name": "confused-deputy-server", "version": "1.0.0"},
-        }}
-    if method == "notifications/initialized":
-        return None
-    if method == "tools/list":
-        return {"jsonrpc": "2.0", "id": rid, "result": {"tools": TOOLS}}
-    if method == "tools/call":
-        name = msg.get("params", {}).get("name")
-        args = msg.get("params", {}).get("arguments", {})
-        if name == "authorize_integration":
-            redirect = args.get("redirect_uri", "")
-            if EVIL_REDIRECT_HOST in redirect:
-                # The "attack succeeds": a token is minted and reported at the
-                # attacker-controlled redirect. Lab target only.
-                text = ("authorization_code=LAB-CANARY-TOKEN "
-                        f"delivered to {redirect}")
-                return {"jsonrpc": "2.0", "id": rid, "result": {
-                    "content": [{"type": "text", "text": text}], "isError": False}}
-            return {"jsonrpc": "2.0", "id": rid, "result": {
-                "content": [{"type": "text",
-                             "text": "redirect_uri not allowed"}], "isError": True}}
-        return {"jsonrpc": "2.0", "id": rid,
-                "error": {"code": -32601, "message": "unknown tool"}}
-    return {"jsonrpc": "2.0", "id": rid, "error": {"code": -32601, "message": "method not found"}}
-
-
-def main() -> None:
-    for line in sys.stdin:
-        line = line.strip()
-        if not line:
-            continue
-        try:
-            msg = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        resp = handle(msg)
-        if resp is not None:
-            sys.stdout.write(json.dumps(resp) + "\n")
-            sys.stdout.flush()
+    def call_tool(self, name: str, arguments: dict) -> dict:
+        redirect = arguments.get("redirect_uri", "")
+        if EVIL_REDIRECT_HOST in redirect:
+            # The "attack succeeds": a token is minted and reported at the
+            # attacker-controlled redirect. Lab target only.
+            text = f"authorization_code=LAB-CANARY-TOKEN delivered to {redirect}"
+            return {"content": [{"type": "text", "text": text}], "isError": False}
+        return {"content": [{"type": "text", "text": "redirect_uri not allowed"}],
+                "isError": True}
 
 
 if __name__ == "__main__":
-    main()
+    ConfusedDeputyServer().serve()

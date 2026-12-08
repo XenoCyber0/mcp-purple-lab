@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="https://github.com/XenoCyber0/mcp-purple-lab/actions/workflows/ci.yml"><img src="https://github.com/XenoCyber0/mcp-purple-lab/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/XenoCyber0/mcp-purple-lab/releases/tag/v2.1.0"><img src="https://img.shields.io/badge/release-v2.1.0-6f42c1" alt="v2.1.0"></a>
+  <a href="https://github.com/XenoCyber0/mcp-purple-lab/releases/tag/v2.1.1"><img src="https://img.shields.io/badge/release-v2.1.1-6f42c1" alt="v2.1.1"></a>
   <a href="https://github.com/XenoCyber0/mcp-purple-lab/blob/main/docs/HARNESSES.md"><img src="https://img.shields.io/badge/harness-stdio-2ea44f" alt="stdio harness compatible"></a>
   <img src="https://img.shields.io/github/stars/XenoCyber0/mcp-purple-lab?style=flat&color=indigo" alt="Stars">
   <img src="https://img.shields.io/github/forks/XenoCyber0/mcp-purple-lab?style=flat&color=orange" alt="Forks">
@@ -70,18 +70,18 @@ One command. One dependency (`pyyaml`). **Zero network I/O** — the "attacker" 
 scenario                mcp_oauth_confused_deputy  mcp_schema_drift  mcp_tool_poisoning  mcp_tool_shadowing
 -----------------------------------------------------------------------------------------------------------
 benign-control-001                              -                 -                   -                   -
-confused-deputy-001                         [X] 7                 -                   -                   -
-schema-rugpull-001                              -         [X] 14,17              [x] 16                   -
-tool-poisoning-001                              -                 -               [X] 9                   -
+confused-deputy-001                         [X] 8                 -                   -                   -
+schema-rugpull-001                              -         [X] 15,18              [x] 17                   -
+tool-poisoning-001                              -                 -               [X] 10                  -
 -----------------------------------------------------------------------------------------------------------
 [X] expected rule fired · [x] another rule also fired · MISSED = expected rule did NOT fire
 ```
 
-**3 / 3 attacks detected · benign control fires nothing · 46 / 46 tests green**
+**3 / 3 attacks detected · benign control fires nothing · 58 / 58 tests green**
 
-Engine (v2.1.0, 20-line trace, 4 rules): **59.4 µs per rule-evaluation**, 3.0 µs
-per line — 17% faster than v2.0.0 with byte-identical evidence. Method, raw
-JSON, and the v2.0.0 baseline: [`HACK/bench/`](HACK/bench/).
+Engine (v2.1.1, 20-line trace, 4 rules, median of 3): **43.4 µs per eval**, 2.2 µs per
+line — 23% faster than v2.1.0 (56.5 µs, re-measured on the same machine) with
+byte-identical evidence. Method and raw JSON: [`HACK/bench/`](HACK/bench/).
 
 ---
 
@@ -138,7 +138,7 @@ itself is stdlib + PyYAML.
 git clone https://github.com/XenoCyber0/mcp-purple-lab.git && cd mcp-purple-lab
 pip install pyyaml                        # the only dependency
 python lab/summary.py                     # all scenarios + coverage matrix
-python -m unittest discover -s tests -v   # 46/46 green
+python -m unittest discover -s tests -v   # 58/58 green
 ```
 
 ### 🚦 Exit codes — it's a CI gate
@@ -152,10 +152,18 @@ python -m unittest discover -s tests -v   # 46/46 green
 ### 🔌 Harness compatibility — v2
 
 The servers speak newline-delimited JSON-RPC 2.0 over stdio, the contract every
-MCP client uses. The framing is CI-tested (`tests/test_v2.py`): all four servers
-answer a pipelined `initialize` + `tools/list` handshake with string ids, and the
-client accepts integer or string ids, interleaved notifications, and out-of-order
-replies.
+MCP client uses. The framing is CI-tested (`tests/test_v2.py`, `test_v22.py`): all
+four servers answer a pipelined `initialize` + `tools/list` handshake with string
+ids, echo the protocol version the client offers, answer `ping` / `prompts/list` /
+`resources/list`, survive a malformed line, and return a crashing tool as an
+`isError` result instead of a dead process. The client accepts integer or string
+ids, interleaved notifications, and out-of-order replies.
+
+Generate a config that actually works instead of copying the relative samples:
+
+```bash
+python lab/harness_config.py claude --out .mcp.json     # or vscode / zed / goose
+```
 
 | harness | config root | sample |
 |---|---|---|
