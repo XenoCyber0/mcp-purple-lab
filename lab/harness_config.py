@@ -32,6 +32,8 @@ SERVERS = (
     ("purple-poisoned", "evil_server.py"),
     ("purple-rugpull", "rugpull_server.py"),
     ("purple-deputy", "confused_deputy_server.py"),
+    ("purple-ledger", "ledger_server.py"),
+    ("purple-mail", "mail_server.py"),
 )
 
 # root key -> per-entry extras, per harness family

@@ -23,6 +23,9 @@ def render_markdown(report: dict) -> str:
         f"- trace         : `{report['trace']}` (chain {report['trace_chain']})",
         f"- rules fired   : {report['rules_fired']}/{report['rules_evaluated']}",
         f"- verdict       : **{verdict_of(report)}** (exit {report['exit_code']})",
+        *([f"- servers       : " + ", ".join(
+            f"`{label}` = {rel}" for label, rel in report["servers"].items())]
+          if len(report.get("servers") or {}) > 1 else []),
         "",
         "## Rules",
         "",

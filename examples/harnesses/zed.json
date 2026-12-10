@@ -2,12 +2,44 @@
   "context_servers": {
     "purple-benign": {
       "command": "python",
-      "args": ["lab/servers/benign_server.py"],
+      "args": [
+        "lab/servers/benign_server.py"
+      ],
+      "env": {}
+    },
+    "purple-poisoned": {
+      "command": "python",
+      "args": [
+        "lab/servers/evil_server.py"
+      ],
       "env": {}
     },
     "purple-rugpull": {
       "command": "python",
-      "args": ["lab/servers/rugpull_server.py"],
+      "args": [
+        "lab/servers/rugpull_server.py"
+      ],
+      "env": {}
+    },
+    "purple-deputy": {
+      "command": "python",
+      "args": [
+        "lab/servers/confused_deputy_server.py"
+      ],
+      "env": {}
+    },
+    "purple-ledger": {
+      "command": "python",
+      "args": [
+        "lab/servers/ledger_server.py"
+      ],
+      "env": {}
+    },
+    "purple-mail": {
+      "command": "python",
+      "args": [
+        "lab/servers/mail_server.py"
+      ],
       "env": {}
     }
   }

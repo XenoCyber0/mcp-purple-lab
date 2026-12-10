@@ -170,14 +170,14 @@ class TestSpawn(unittest.TestCase):
 
 
 class TestHarnessConformance(unittest.TestCase):
-    """All four lab servers accept the framing these harnesses emit."""
+    """Every lab server accepts the framing these harnesses emit."""
 
     def test_every_server_survives_pipelined_handshake(self):
         servers = sorted(
             p for p in glob.glob(os.path.join(LAB, "servers", "*.py"))
             if not os.path.basename(p).startswith("_")
         )
-        self.assertEqual(len(servers), 4)
+        self.assertEqual(len(servers), 6)
         for server in servers:
             with self.subTest(server=os.path.basename(server),
                               harnesses=HARNESSES):

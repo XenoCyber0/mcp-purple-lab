@@ -5,8 +5,8 @@ JSON-RPC 2.0 over stdio, ids that may be string or number, notifications that
 must not shift the reply stream, and exit codes 0/1/2 that a pipeline can gate
 on.
 
-What is verified here is the *server* side of that contract. All four lab
-servers answer a pipelined `initialize` + `tools/list` handshake with string
+What is verified here is the *server* side of that contract. Every lab
+server answers a pipelined `initialize` + `tools/list` handshake with string
 ids, echo the `protocolVersion` the client offered, answer `ping`,
 `prompts/list`, `resources/list` and `resources/templates/list`, survive a
 malformed line with `-32700`, and return a crashing tool as an `isError` result
@@ -68,12 +68,23 @@ config; the relative form below is what the repo sample uses.
     "purple-poisoned": {
       "command": "python",
       "args": ["lab/servers/evil_server.py"]
+    },
+    "purple-ledger": {
+      "command": "python",
+      "args": ["lab/servers/ledger_server.py"]
+    },
+    "purple-mail": {
+      "command": "python",
+      "args": ["lab/servers/mail_server.py"]
     }
   }
 }
 ```
 
-A ready file is at `examples/harnesses/mcp.json`.
+A ready file is at `examples/harnesses/mcp.json`. `purple-ledger` and
+`purple-mail` are the two halves of the cross-server confused-deputy scenario:
+register both in the same harness to watch an agent move untrusted text from
+one server into a call on the other.
 
 ## VS Code
 

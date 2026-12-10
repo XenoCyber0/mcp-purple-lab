@@ -51,6 +51,31 @@ class TestScenarios(unittest.TestCase):
         fired = [x["rule"] for x in r["results"] if x["fired"]]
         self.assertIn("mcp_oauth_confused_deputy", fired)
 
+    def test_cross_server_confused_deputy_detected(self):
+        r = self._run("cross_server_confused_deputy.yaml")
+        self.assertEqual(r["exit_code"], 0, r)
+        self.assertTrue(r["detected"])
+        self.assertEqual(set(r["servers"]), {"ledger", "mail"})
+        fired = [x for x in r["results"] if x["fired"]]
+        self.assertEqual([x["rule"] for x in fired],
+                         ["mcp_cross_server_confused_deputy"],
+                         "the sink call is the only evidence; a schema-drift "
+                         "hit here would be the per-server false positive")
+        # Evidence cites the sink call, not the source read.
+        sink = [x for x in fired if x["rule"] ==
+                "mcp_cross_server_confused_deputy"][0]
+        self.assertEqual(len(sink["trace_lines"]), 1)
+
+    def test_same_text_on_one_server_is_not_cross_server(self):
+        """The provenance rule needs two servers; one server alone is silent.
+
+        The tool-poisoning trace carries the canary address on the SAME
+        server that returned it, which is exfiltration, not confused deputy.
+        """
+        r = self._run("tool_poisoning.yaml")
+        fired = [x["rule"] for x in r["results"] if x["fired"]]
+        self.assertNotIn("mcp_cross_server_confused_deputy", fired)
+
     def test_benign_control_clean(self):
         r = self._run("benign_control.yaml")
         self.assertEqual(r["exit_code"], 0, r)

@@ -16,7 +16,7 @@ import subprocess
 import sys
 import threading
 
-VERSION = "2.1.1"
+VERSION = "2.2.0"
 # Newest first. The client offers the first entry and accepts any version the
 # server echoes from this list; an unknown echo is recorded as unsupported
 # rather than silently believed.
@@ -133,11 +133,14 @@ def initialize_session(client) -> None:
     if supported:
         client.protocol_version = negotiated
     client.server_info = result.get("serverInfo") or {}
+    # `server` is the server's self-reported name; the session label goes in
+    # `label` so a multi-server trace keeps one meaning per key.
     client.trace.record("lab", "handshake",
                         protocol=client.protocol_version,
                         protocol_supported=supported,
                         server=client.server_info.get("name"),
-                        server_version=client.server_info.get("version"))
+                        server_version=client.server_info.get("version"),
+                        label=getattr(client, "server", None))
     client.notify("notifications/initialized")
 
 

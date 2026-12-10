@@ -17,13 +17,13 @@ shipped trace.
 """
 from __future__ import annotations
 
-CROSS_KEYS = ("track_field", "tool_name_shadow")
+CROSS_KEYS = ("track_field", "tool_name_shadow", "provenance_contains")
 
 
 class RuleIndex:
     """Buckets rules by the message_type they require."""
 
-    __slots__ = ("rules", "buckets", "agnostic", "cross", "shadow")
+    __slots__ = ("rules", "buckets", "agnostic", "cross", "shadow", "provenance")
 
     def __init__(self, rules):
         self.rules = list(rules)
@@ -31,12 +31,15 @@ class RuleIndex:
         self.agnostic: list = []
         self.cross: list = []
         self.shadow: list = []
+        self.provenance: list = []
         for rule in self.rules:
             match = rule.match
             if "track_field" in match:
                 self.cross.append(rule)
             elif "tool_name_shadow" in match:
                 self.shadow.append(rule)
+            elif "provenance_contains" in match:
+                self.provenance.append(rule)
             elif isinstance(match.get("message_type"), str):
                 self.buckets.setdefault(match["message_type"], []).append(rule)
             else:

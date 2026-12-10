@@ -62,6 +62,7 @@ class RuleIndexTest(unittest.TestCase):
             scheduled.extend(rule.id for rule in bucket)
         scheduled.extend(rule.id for rule in index.cross)
         scheduled.extend(rule.id for rule in index.shadow)
+        scheduled.extend(rule.id for rule in index.provenance)
         self.assertEqual(sorted(scheduled), sorted(rule.id for rule in self.rules))
 
     def test_typed_rule_is_not_offered_a_foreign_line(self):

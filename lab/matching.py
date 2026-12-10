@@ -31,6 +31,7 @@ _ARGS_KEYS = {
 _LIST_KEYS = {
     "tool_name_contains", "arguments_contains", "arguments_keys",
     "arguments_value_not_in", "arguments_value_regex_not_in",
+    "provenance_contains", "provenance_sink",
 }
 _STR_KEYS = {"message_type", "tool", "track_field"}
 
@@ -38,8 +39,10 @@ SINGLE_KEYS = {
     "message_type", "tool", "tool_name_contains", "arguments_contains",
     "arguments_keys", "arguments_value_not_in", "arguments_value_regex_not_in",
     "arguments_contains_url", "arguments_regex", "tool_name_regex",
+    "provenance_contains", "provenance_sink",
 }
-TRACE_KEYS = {"track_field", "on_change", "tool_name_shadow"}
+TRACE_KEYS = {"track_field", "on_change", "tool_name_shadow",
+              "provenance_contains", "provenance_sink"}
 KNOWN_KEYS = SINGLE_KEYS | TRACE_KEYS | {"OR"}
 
 _RE_CACHE: dict[tuple[str, int], re.Pattern] = {}

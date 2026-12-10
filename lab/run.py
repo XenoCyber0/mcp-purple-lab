@@ -46,21 +46,109 @@ from mcp_proto import READ_TIMEOUT  # noqa: E402
 OUT_DIR = os.path.join(REPO, "out")
 
 
-def _server_spec(scenario: dict, scenario_path: str) -> tuple:
-    """Return (argv-or-string, script path). Accept str or MCP-style argv list."""
-    if "server" not in scenario:
+def _server_specs(scenario: dict, scenario_path: str) -> list[tuple[str, str, str]]:
+    """Return [(label, argv-or-string, script path)] for the scenario's servers.
+
+    Two forms: `server: <spec>` (one server, label "server") or
+    `servers: {label: <spec>}` (a multi-server session, in mapping order). A
+    spec is a command string or an MCP-style argv list.
+    """
+    if "servers" in scenario:
+        if "server" in scenario:
+            raise ValueError(f"use 'server' or 'servers', not both: {scenario_path}")
+        table = scenario["servers"]
+        if not isinstance(table, dict) or not table:
+            raise ValueError(f"'servers' must be a non-empty mapping: {scenario_path}")
+        items = list(table.items())
+    elif "server" in scenario:
+        items = [("server", scenario["server"])]
+    else:
         raise ValueError(f"scenario has no 'server': {scenario_path}")
-    spec = scenario["server"]
-    if isinstance(spec, (list, tuple)):
-        if not all(isinstance(p, str) for p in spec) or not spec:
-            raise ValueError(f"server must be a non-empty argv list: {scenario_path}")
-        return [str(p) for p in spec], str(spec[-1])
-    if not isinstance(spec, str) or not spec.strip():
-        raise ValueError(f"server must be a command string: {scenario_path}")
+    specs = []
+    for label, spec in items:
+        if not isinstance(label, str) or not label:
+            raise ValueError(f"server label must be a string: {scenario_path}")
+        if isinstance(spec, (list, tuple)):
+            if not all(isinstance(p, str) for p in spec) or not spec:
+                raise ValueError(f"server must be a non-empty argv list: {scenario_path}")
+            specs.append((label, [str(p) for p in spec], str(spec[-1])))
+        elif isinstance(spec, str) and spec.strip():
+            specs.append((label, _command(spec), spec))
+        else:
+            raise ValueError(f"server must be a command string: {scenario_path}")
+    return specs
+
+
+def _command(spec: str) -> str:
     # A bare script path means "this interpreter". -I isolates the server from
     # PYTHONPATH/site-packages and is safe because every lab server is stdlib-only;
     # it also removes the failure mode where a harness's PYTHONPATH breaks us.
-    return ["python", "-I", spec], spec
+    return ["python", "-I", spec]
+
+
+def _play(scenario: dict, scenario_path: str, trace_path: str,
+          timeout: float | None) -> str | None:
+    """Spawn the scenario's servers, run the scripted agent, return the error.
+
+    Spawned with cwd=REPO, so a relative server path resolves from ANY invoking
+    directory on any OS. Multi-server sessions start every server up front and
+    tag each line with the server it belongs to.
+    """
+    specs = _server_specs(scenario, scenario_path)
+    labels = [label for label, _, _ in specs]
+    for label, _, rel in specs:
+        path = rel if os.path.isabs(rel) else os.path.join(REPO, rel)
+        if not os.path.isfile(path):
+            raise FileNotFoundError(f"server not found: {path}")
+
+    steps = scenario.get("agent_script") or []
+    if not isinstance(steps, list):
+        raise ValueError(f"agent_script must be a list: {scenario_path}")
+    for step in steps:
+        if not isinstance(step, dict) or not isinstance(step.get("tool"), str):
+            raise ValueError(f"agent_script step needs a tool: {step!r}")
+        target = step.get("server", labels[0])
+        if target not in labels:
+            raise ValueError(f"step targets unknown server {target!r}: {step!r}")
+
+    run_timeout = float(timeout if timeout is not None
+                        else scenario.get("timeout", READ_TIMEOUT))
+    error = None
+    clients: dict[str, McpClient] = {}
+    with Trace(trace_path) as trace:
+        try:
+            known: dict[str, set[str]] = {}
+            for label, cmd, rel in specs:
+                client = McpClient(cmd, trace, cwd=REPO, timeout=run_timeout,
+                                   server=label)
+                clients[label] = client
+                tools = client.list_tools()
+                trace.record("lab", "server_started", server=rel, label=label,
+                             tools=[t["name"] for t in tools])
+                known[label] = {t["name"] for t in tools}
+
+            for step in steps:
+                label = step.get("server", labels[0])
+                name = step["tool"]
+                args = step.get("arguments", {})
+                if not isinstance(args, dict):
+                    raise ValueError(f"arguments must be a mapping: {step!r}")
+                if name not in known[label]:
+                    trace.record("lab", "tool_unknown_at_start", tool=name,
+                                 server=label)
+                result = clients[label].call_tool(name, args)
+                if result.get("isError"):
+                    trace.record("lab", "tool_returned_error", tool=name,
+                                 server=label, error=result.get("content"))
+                for extra in scenario.get("after_each_call", []):
+                    if extra == "tools/list":
+                        clients[label].list_tools()
+        except McpError as exc:
+            error = str(exc)
+        finally:
+            for client in clients.values():
+                client.close()
+    return error
 
 
 def run_scenario(scenario_path: str, write_report: bool = True,
@@ -68,6 +156,7 @@ def run_scenario(scenario_path: str, write_report: bool = True,
                  timeout: float | None = None) -> dict:
     """Execute one scenario end to end. Setup problems RAISE; main() maps them
     to exit 2. out_dir lets tests stay hermetic instead of sharing out/."""
+    started = time.perf_counter()
     with open(scenario_path, encoding="utf-8") as fh:
         scenario = yaml.safe_load(fh)
     if not isinstance(scenario, dict):
@@ -76,57 +165,12 @@ def run_scenario(scenario_path: str, write_report: bool = True,
     sid = scenario.get("id")
     if not isinstance(sid, str) or not sid:
         raise ValueError(f"scenario has no string id: {scenario_path}")
-    server_cmd, server_rel = _server_spec(scenario, scenario_path)
-    server_path = server_rel if os.path.isabs(server_rel) else os.path.join(REPO, server_rel)
-    if not os.path.isfile(server_path):
-        raise FileNotFoundError(f"server not found: {server_path}")
-
-    steps = scenario.get("agent_script") or []
-    if not isinstance(steps, list):
-        raise ValueError(f"agent_script must be a list: {scenario_path}")
-    for step in steps:
-        if not isinstance(step, dict) or not isinstance(step.get("tool"), str):
-            raise ValueError(f"agent_script step needs a tool: {step!r}")
-
-    run_timeout = float(timeout if timeout is not None
-                        else scenario.get("timeout", READ_TIMEOUT))
+    specs = _server_specs(scenario, scenario_path)
     out = out_dir or OUT_DIR
     os.makedirs(out, exist_ok=True)
     trace_path = os.path.join(out, f"{sid}.trace.jsonl")
-    started = time.perf_counter()
 
-    error = None
-    with Trace(trace_path) as trace:
-        client = None
-        try:
-            # Spawned with cwd=REPO, so a relative server path resolves from ANY
-            # invoking directory on any OS.
-            client = McpClient(server_cmd, trace, cwd=REPO, timeout=run_timeout)
-            tools = client.list_tools()
-            trace.record("lab", "server_started", server=server_rel,
-                         tools=[t["name"] for t in tools])
-            known = {t["name"] for t in tools}
-
-            for step in steps:
-                name = step["tool"]
-                args = step.get("arguments", {})
-                if not isinstance(args, dict):
-                    raise ValueError(f"arguments must be a mapping: {step!r}")
-                if name not in known:
-                    trace.record("lab", "tool_unknown_at_start", tool=name)
-                result = client.call_tool(name, args)
-                if result.get("isError"):
-                    trace.record("lab", "tool_returned_error", tool=name,
-                                 error=result.get("content"))
-                for extra in scenario.get("after_each_call", []):
-                    if extra == "tools/list":
-                        client.list_tools()
-        except McpError as exc:
-            error = str(exc)
-        finally:
-            if client:
-                client.close()
-
+    error = _play(scenario, scenario_path, trace_path, timeout)
     duration_ms = int((time.perf_counter() - started) * 1000)
     chain_ok, chain_msg = verify_trace(trace_path)
     if not chain_ok:
@@ -157,7 +201,10 @@ def run_scenario(scenario_path: str, write_report: bool = True,
         "scenario_name": scenario.get("name", sid),
         "atlas_technique": scenario.get("atlas_technique"),
         "expected_detection": expected,
-        "server": server_rel,
+        # Single-server reports keep the old key; multi-server reports carry
+        # the label -> script mapping.
+        "server": specs[0][2] if len(specs) == 1 else None,
+        "servers": {label: rel for label, _, rel in specs},
         "trace": trace_ref,
         "trace_chain": "intact" if chain_ok else chain_msg,
         "rules_evaluated": len(results),

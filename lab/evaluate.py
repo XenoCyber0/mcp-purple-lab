@@ -32,6 +32,11 @@ on_change.fired     whether a change fires the rule (default true; false makes
                     it a pure call-flagger)
 tool_name_shadow    cross-line: true on a tools/call line whose tool name
                     STRICTLY extends another advertised name (fetch -> fetch_all)
+provenance_contains cross-line: true on a tools/call line where text returned
+                    by ANOTHER server in the session appears in the call's
+                    arguments (or in that returned text itself). Silent on
+                    single-server traces. provenance_sink narrows it to calls
+                    whose tool name contains one of the given substrings.
 
 OR
 --
@@ -64,7 +69,8 @@ from matching import (  # noqa: E402
     RuleError, arguments_text, line_matches, validate_match,
 )
 from rule_index import RuleIndex  # noqa: E402
-from tracking import TraceFacts, change_hits, shadow_hits  # noqa: E402
+from tracking import (TraceFacts, change_hits, provenance_hits,  # noqa: E402
+                      shadow_hits)
 
 __all__ = ["Rule", "RuleError", "load_rules", "evaluate_all"]
 
@@ -106,6 +112,8 @@ class Rule:
             args_texts = [arguments_text(entry) for entry in trace]
         if "tool_name_shadow" in self.match:
             return shadow_hits(self.match, trace, args_texts)
+        if "provenance_contains" in self.match:
+            return provenance_hits(self.match, trace, args_texts)
         return [i for i, (entry, text) in enumerate(zip(trace, args_texts), 1)
                 if line_matches(self.match, entry, text)]
 
@@ -170,6 +178,8 @@ def evaluate_all(rules: list[Rule], trace: list[dict]) -> list[dict]:
         hits[rule.id] = change_hits(rule.match, trace, facts)
     for rule in index.shadow:
         hits[rule.id] = shadow_hits(rule.match, trace, args_texts, facts)
+    for rule in index.provenance:
+        hits[rule.id] = provenance_hits(rule.match, trace, args_texts, facts)
     results = []
     for rule in rules:
         got = hits[rule.id]

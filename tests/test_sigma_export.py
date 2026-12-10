@@ -43,6 +43,21 @@ class TestSigmaExport(unittest.TestCase):
                 self.assertEqual(str(uuid.UUID(doc["id"])), doc["id"])
                 self.assertIn("condition", doc["detection"])
 
+    def test_cross_server_export_keeps_the_address_half(self):
+        """Dropping the correlation must not leave a fire-on-everything rule."""
+        with tempfile.TemporaryDirectory() as tmp:
+            for path in self._export(os.path.join(tmp, "sigma")):
+                with open(path, encoding="utf-8") as fh:
+                    doc = yaml.safe_load(fh)
+                if doc["title"].startswith("Data returned by one MCP server"):
+                    break
+            else:
+                self.fail("cross-server rule was not exported")
+        detection = doc["detection"]
+        self.assertIn("sel_provenance", detection)
+        self.assertIn("sel_provenance", detection["condition"])
+        self.assertTrue(detection["sel_provenance"]["arguments|contains"])
+
     def test_export_is_deterministic(self):
         with tempfile.TemporaryDirectory() as tmp:
             first = self._export(os.path.join(tmp, "a"))

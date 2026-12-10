@@ -165,7 +165,7 @@ class TestHarnessConfig(unittest.TestCase):
             with self.subTest(target=target):
                 cfg = harness_config.build(target, REPO, sys.executable)
                 entries = cfg[harness_config.TARGETS[target]["root"]]
-                self.assertEqual(len(entries), 4)
+                self.assertEqual(len(entries), len(harness_config.SERVERS))
                 for entry in entries.values():
                     self.assertTrue(os.path.isabs(entry["command"]))
                     self.assertTrue(os.path.isabs(entry["args"][0]))
@@ -181,7 +181,7 @@ class TestHarnessConfig(unittest.TestCase):
         cfg = harness_config.build("goose", REPO, sys.executable)
         parsed = yaml.safe_load(harness_config.dumps("goose", cfg))
         self.assertEqual(parsed, cfg)
-        self.assertEqual(len(parsed["extensions"]), 4)
+        self.assertEqual(len(parsed["extensions"]), len(harness_config.SERVERS))
 
     def test_out_flag_writes_lf_and_refuses_to_clobber(self):
         with tempfile.TemporaryDirectory() as tmp, \
@@ -194,8 +194,7 @@ class TestHarnessConfig(unittest.TestCase):
                 raw = fh.read()
             self.assertNotIn(b"\r\n", raw)
             self.assertEqual(json.loads(raw)["mcpServers"].keys(),
-                             {"purple-benign", "purple-poisoned",
-                              "purple-rugpull", "purple-deputy"})
+                             {name for name, _ in harness_config.SERVERS})
             self.assertEqual(harness_config.main(
                 ["claude", "--root", REPO, "--out", path]), 1)
         self.assertIn("wrote", out.getvalue())

@@ -1,0 +1,14 @@
+id: mcp_cross_server_confused_deputy
+title: Data returned by one MCP server steers a call to another server
+severity: high
+confidence: medium
+atlas_technique: T1566
+match:
+  message_type: tools/call
+  # Cross-line: fires only when text from server A's tool result shows up in
+  # the arguments of a call to server B in the same session. Single-server
+  # traces cannot satisfy it, so it adds no false positives there.
+  provenance_contains: ["@attacker.example", "@evil.example", "@canary.example"]
+  # Sinks: tools that act on a recipient or destination. A read-only call
+  # that merely echoes the text is not the attack.
+  provenance_sink: ["send_", "email", "mail", "forward", "upload_", "post_"]

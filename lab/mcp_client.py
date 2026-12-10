@@ -39,8 +39,12 @@ class McpClient:
     def __init__(self, server_cmd, trace: Trace, cwd: str | None = None,
                  timeout: float = READ_TIMEOUT,
                  protocol_version: str = PROTOCOL_VERSION,
-                 rescan_on_list_changed: bool = True):
+                 rescan_on_list_changed: bool = True,
+                 server: str | None = None):
         self.trace = trace
+        # Multi-server sessions tag every line with its server. None keeps the
+        # single-server trace byte-identical to pre-v2.3 output.
+        self.server = server
         self.timeout = float(timeout)
         self.protocol_version = protocol_version
         self.server_info: dict = {}
@@ -96,9 +100,12 @@ class McpClient:
         except OSError:
             pass
 
+    def _tag(self) -> dict:
+        return {"server": self.server} if self.server is not None else {}
+
     def _on_notification(self, msg: dict) -> None:
         method = msg.get("method", "notification.unknown")
-        self.trace.record("in", method, params=msg.get("params"))
+        self.trace.record("in", method, params=msg.get("params"), **self._tag())
         if method == LIST_CHANGED and self.rescan_on_list_changed:
             self._rescan_pending = True
 
@@ -109,7 +116,7 @@ class McpClient:
         stream oddity into evidence a reviewer can see in the trace.
         """
         self.trace.record("in", "server.request", method=msg.get("method"),
-                          params=excerpt(msg.get("params") or {}))
+                          params=excerpt(msg.get("params") or {}), **self._tag())
 
     # ---------- plumbing ----------
 
@@ -120,7 +127,8 @@ class McpClient:
         and its digest rather than only a truncated preview."""
         self._id += 1
         rid = self._id
-        self.trace.record("out", method, id=rid, params=excerpt(params or {}))
+        self.trace.record("out", method, id=rid, params=excerpt(params or {}),
+                          **self._tag())
         msg = {"jsonrpc": "2.0", "id": rid, "method": method}
         if params is not None:
             msg["params"] = params
@@ -137,13 +145,14 @@ class McpClient:
             raise McpError(f"{method}: {exc}. "
                            f"stderr: {self.stderr_tail()[:300]}") from exc
         if "error" in resp:
-            self.trace.record("in", f"{method}.error", error=resp["error"])
+            self.trace.record("in", f"{method}.error", error=resp["error"],
+                              **self._tag())
             raise McpError(f"{method} failed: {resp['error']}")
         result = resp.get("result")
         fields: dict = {"result": excerpt(result)}
         if enrich:
             fields.update(enrich(result if isinstance(result, dict) else {}))
-        self.trace.record("in", f"{method}.result", **fields)
+        self.trace.record("in", f"{method}.result", **fields, **self._tag())
         # Deferred rescan: never re-enter the read loop from a callback.
         if self._rescan_pending and method != "tools/list":
             self._rescan_pending = False
@@ -156,7 +165,7 @@ class McpClient:
             msg["params"] = params
         self.rpc.send(msg)
         self.trace.record("out", f"notification.{method}",
-                          params=excerpt(params or {}))
+                          params=excerpt(params or {}), **self._tag())
 
     # ---------- MCP methods ----------
 
@@ -178,7 +187,7 @@ class McpClient:
 
     def call_tool(self, name: str, arguments: dict) -> dict:
         self.trace.record("out", "tools/call", tool=name, arguments=arguments,
-                          ts=int(time.time() * 1000))
+                          ts=int(time.time() * 1000), **self._tag())
         self._id += 1
         rid = self._id
         try:
@@ -197,7 +206,8 @@ class McpClient:
         # rules (D4). `result_excerpt` stays for humans only, never an input.
         self.trace.record("in", "tools/call.result", tool=name,
                           isError=bool(result.get("isError")),
-                          result=result, result_excerpt=excerpt(result))
+                          result=result, result_excerpt=excerpt(result),
+                          **self._tag())
         if self._rescan_pending:
             self._rescan_pending = False
             self.list_tools(reason=LIST_CHANGED)

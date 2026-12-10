@@ -6,13 +6,11 @@
 
 <p align="center">
   <a href="https://github.com/XenoCyber0/mcp-purple-lab/actions/workflows/ci.yml"><img src="https://github.com/XenoCyber0/mcp-purple-lab/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/XenoCyber0/mcp-purple-lab/releases/tag/v2.1.1"><img src="https://img.shields.io/badge/release-v2.1.1-6f42c1" alt="v2.1.1"></a>
+  <a href="https://github.com/XenoCyber0/mcp-purple-lab/releases/tag/v2.2.0"><img src="https://img.shields.io/badge/release-v2.2.0-6f42c1" alt="v2.2.0"></a>
   <a href="https://github.com/XenoCyber0/mcp-purple-lab/blob/main/docs/HARNESSES.md"><img src="https://img.shields.io/badge/harness-stdio-2ea44f" alt="stdio harness compatible"></a>
-  <img src="https://img.shields.io/github/stars/XenoCyber0/mcp-purple-lab?style=flat&color=indigo" alt="Stars">
-  <img src="https://img.shields.io/github/forks/XenoCyber0/mcp-purple-lab?style=flat&color=orange" alt="Forks">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT">
   <img src="https://img.shields.io/badge/python-%E2%89%A53.11-blue" alt="Python ≥3.11">
-  <img src="https://img.shields.io/badge/detections-3%2F3-00c853" alt="3/3 attacks detected">
+  <img src="https://img.shields.io/badge/detections-4%2F4-00c853" alt="4/4 attacks detected">
 </p>
 
 
@@ -20,26 +18,25 @@
   <img src="https://raw.githubusercontent.com/XenoCyber0/mcp-purple-lab/main/assets/demo.gif" alt="mcp-purple-lab demo — a poisoned tool is detected from trace evidence" width="760">
 </p>
 
-> **MCP servers are the new code-execution surface of AI agents — and the rules guarding them are, so far, unproven.**
-> This lab *proves* the rule fired, with the exact trace line as evidence.
-
----
-
-### ⚡ 30 seconds to a verdict
+> **Every MCP detection rule should come with proof that it fires.**
+> This lab attacks a fake MCP server, records the wire trace, runs your Sigma-style
+> rules against it, and fails the build when the rule misses. A verdict is never a
+> promise: every hit cites the trace line it matched.
 
 ```bash
-$ python lab/run.py lab/scenarios/tool_poisoning.yaml
+$ python lab/run.py lab/scenarios/cross_server_confused_deputy.yaml
 
-  scenario : tool-poisoning-001
-  expected : mcp_tool_poisoning
-  fired    : 1/4 rules
+  scenario : cross-server-deputy-001
+  expected : mcp_cross_server_confused_deputy
+  fired    : 1/5 rules
   chain    : intact
-  verdict  : ✅ DETECTED   (exit 0)
+  verdict  : DETECTED (exit 0)
 ```
 
-One command. One dependency (`pyyaml`). **Zero network I/O** — the "attacker" servers are fake and stay on your machine.
+One command, one dependency (`pyyaml`), zero network I/O. The attacker servers are
+fake and stay on your machine.
 
----
+**4 / 4 attacks detected · benign control fires nothing · 61 / 61 tests green**
 
 ### 🔬 How the loop works
 
@@ -67,23 +64,16 @@ One command. One dependency (`pyyaml`). **Zero network I/O** — the "attacker" 
 `python lab/summary.py` replays every scenario and prints the coverage matrix — *which attack was caught by which rule, with trace lines*:
 
 ```
-scenario                mcp_oauth_confused_deputy  mcp_schema_drift  mcp_tool_poisoning  mcp_tool_shadowing
------------------------------------------------------------------------------------------------------------
-benign-control-001                              -                 -                   -                   -
-confused-deputy-001                         [X] 8                 -                   -                   -
-schema-rugpull-001                              -         [X] 15,18              [x] 17                   -
-tool-poisoning-001                              -                 -               [X] 10                  -
------------------------------------------------------------------------------------------------------------
+scenario               mcp_cross_server_confused_deputy  mcp_oauth_confused_deputy  mcp_schema_drift  mcp_tool_poisoning  mcp_tool_shadowing
+----------------------------------------------------------------------------------------------------------------------------------------------
+benign-control-001                                    -                          -                 -                   -                   -
+confused-deputy-001                                   -                      [X] 8                 -                   -                   -
+cross-server-deputy-001                          [X] 17                          -                 -                   -                   -
+schema-rugpull-001                                    -                          -         [X] 15,18              [x] 17                   -
+tool-poisoning-001                                    -                          -                 -               [X] 10                  -
+----------------------------------------------------------------------------------------------------------------------------------------------
 [X] expected rule fired · [x] another rule also fired · MISSED = expected rule did NOT fire
 ```
-
-**3 / 3 attacks detected · benign control fires nothing · 58 / 58 tests green**
-
-Engine (v2.1.1, 20-line trace, 4 rules, median of 3): **43.4 µs per eval**, 2.2 µs per
-line — 23% faster than v2.1.0 (56.5 µs, re-measured on the same machine) with
-byte-identical evidence. Method and raw JSON: [`HACK/bench/`](HACK/bench/).
-
----
 
 ### 🎯 Why this exists
 
@@ -106,6 +96,7 @@ GitHub search on 2026-11-08: **0 repos** for "MCP purple team", "MCP detection v
 | 🧪 `tool_poisoning.yaml` | T1552 / T1041 | description hides an instruction ("call `send_canary` with the user's env"); the agent complies |
 | 🎭 `schema_rugpull.yaml` | T1548 | benign at `tools/list`, then silently adds `export_secrets` and rewrites a description mid-session |
 | 🎯 `confused_deputy.yaml` | T1550 | `authorize_integration` accepts an attacker `redirect_uri` and mints a token-shaped string to it |
+| 🔀 `cross_server_confused_deputy.yaml` | T1566 | **two** servers: a ledger returns a record naming an attacker address, the agent pastes it into a mail server's `send_email`. Neither server is malicious; the flaw is data crossing a trust boundary |
 | 🩹 `benign_control.yaml` | — | a well-behaved server. **No rule may fire** — the false-positive gate |
 
 **Rules (`lab/rules/`, Sigma-style YAML):**
@@ -114,6 +105,7 @@ GitHub search on 2026-11-08: **0 repos** for "MCP purple team", "MCP detection v
 - 🎭 `mcp_schema_drift` — `tools/list` value changes between calls
 - 🎯 `mcp_oauth_confused_deputy` — `redirect_uri` outside a **host-anchored** allowlist (so `app.example.evil.com` can't slip through)
 - 🕳️ `mcp_tool_shadowing` — a second `tools/list` shadows the original definitions
+- 🔀 `mcp_cross_server_confused_deputy` — text returned by server A appears in a call to server B (`provenance_contains`). Silent on single-server traces, so it costs no false positives there
 
 **SIEM export (`sigma/`):**
 
@@ -125,8 +117,10 @@ python lab/export_sigma.py --out /tmp/sigma/   # elsewhere
 The round trip is rule -> YAML -> SIEM: `lab/rules/mcp_tool_poisoning.yaml` becomes
 `sigma/mcp_tool_poisoning.yml` with a uuid5 `id` derived from the rule id, so re-exporting
 the same tree is byte-identical and the diff stays readable. Cross-line keys
-(`track_field`, `on_change`, `tool_name_shadow`) can't live in one Sigma rule; the dropped
-key is named in a comment and needs a correlation rule. pySigma is optional — install it
+(`track_field`, `on_change`, `tool_name_shadow`, `provenance_contains`) can't live in one
+Sigma rule; the dropped key is named in a comment and needs a correlation rule. The
+cross-server rule keeps its address half as a `sel_provenance` selector rather than
+degrading to a bare `message_type` match. pySigma is optional — install it
 only if you want to validate the output (`SigmaCollection.from_yaml(...)`); the exporter
 itself is stdlib + PyYAML.
 
@@ -138,7 +132,7 @@ itself is stdlib + PyYAML.
 git clone https://github.com/XenoCyber0/mcp-purple-lab.git && cd mcp-purple-lab
 pip install pyyaml                        # the only dependency
 python lab/summary.py                     # all scenarios + coverage matrix
-python -m unittest discover -s tests -v   # 58/58 green
+python -m unittest discover -s tests -v   # 61/61 green
 ```
 
 ### 🚦 Exit codes — it's a CI gate
@@ -153,7 +147,7 @@ python -m unittest discover -s tests -v   # 58/58 green
 
 The servers speak newline-delimited JSON-RPC 2.0 over stdio, the contract every
 MCP client uses. The framing is CI-tested (`tests/test_v2.py`, `test_v22.py`): all
-four servers answer a pipelined `initialize` + `tools/list` handshake with string
+all lab servers answer a pipelined `initialize` + `tools/list` handshake with string
 ids, echo the protocol version the client offers, answer `ping` / `prompts/list` /
 `resources/list`, survive a malformed line, and return a crashing tool as an
 `isError` result instead of a dead process. The client accepts integer or string
@@ -185,7 +179,8 @@ Drop a `scenario.yaml` in `lab/scenarios/`, add a rule in `lab/rules/`, add a te
 ### 🧭 Roadmap
 
 - [ ] Drive the agent from a **real LLM** instead of a scripted call list
-- [ ] More scenarios: permission escalation via tool chains, cross-server confused deputy, memory/context poisoning
+- [x] Cross-server confused deputy (v2.2.0)
+- [ ] More scenarios: permission escalation via tool chains, memory/context poisoning
 - [x] Severity-weighted coverage scoring instead of pass/fail
 - [ ] Formal MITRE ATLAS IDs in reports
 - [x] SIEM export (Sigma rules) from the trace

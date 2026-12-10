@@ -29,7 +29,7 @@ jobs:
       # clone. summary.py regenerates them (and asserts the coverage invariants
       # with its own exit code). Running unittest first would make that test
       # pass vacuously.
-      - name: Coverage matrix (3 attacks detected, control clean)
+      - name: Coverage matrix (4 attacks detected, control clean)
         run: python lab/summary.py
 
       - name: Test suite

@@ -139,6 +139,14 @@ def build_detection(match: dict) -> tuple[dict, list[str]]:
     if or_blocks:
         parts.append("1 of selection_*")
     condition = " and ".join(parts)
+    if "provenance_contains" in match:
+        # The correlation itself is gone, but "a sink tool received a known
+        # attacker address" is still a useful single-line half. Without it the
+        # export would be a bare message_type match that fires on everything.
+        detection["sel_provenance"] = {"arguments|contains": list(
+            match["provenance_contains"])}
+        condition = (f"{condition} and sel_provenance" if condition
+                     else "sel_provenance")
     if filter_sel:
         condition = f"{condition} and not filter" if condition else "not filter"
     detection["condition"] = condition

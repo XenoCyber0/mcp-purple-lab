@@ -4,7 +4,33 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.1.1] — 2026-12-08
+## [2.2.0] - 2026-12-10
+
+### Added
+- **Cross-server confused deputy scenario** (`cross_server_confused_deputy.yaml`,
+  `cross-server-deputy-001`). Two servers in one session: a trusted ledger
+  returns a record whose text names an attacker address, and the agent passes
+  that address into a mail server's `send_email`. Neither server is malicious,
+  so per-server review finds nothing; the flaw is data crossing a trust
+  boundary as if it were an instruction.
+- `lab/servers/ledger_server.py` and `lab/servers/mail_server.py`, both
+  registered in `harness_config.py` as `purple-ledger` / `purple-mail`.
+- Multi-server scenarios: `servers: {label: spec}` plus a per-step `server:`
+  key in `agent_script`. Every trace line carries its `server` label; a
+  single-server trace is byte-identical to 2.1.1.
+- `mcp_cross_server_confused_deputy` rule and the `provenance_contains` /
+  `provenance_sink` cross-line keys: fires only when text returned by one
+  server appears in a call to a different server. Silent on single-server
+  traces, so it adds no false positives there.
+- Sigma export carries a `sel_provenance` half for that rule instead of a
+  bare `message_type` match.
+
+### Fixed
+- Schema drift is tracked per server. In a multi-server session the first
+  listing of server B read as a change from server A, a false positive on
+  every multi-server trace.
+
+## [2.1.1] - 2026-12-08
 
 Hardening and harness-compatibility pass. Every attack, rule, verdict and exit
 code is unchanged, and the traces differ only in the echoed `protocolVersion`.

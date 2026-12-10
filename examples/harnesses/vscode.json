@@ -3,12 +3,44 @@
     "purple-benign": {
       "type": "stdio",
       "command": "python",
-      "args": ["${workspaceFolder}/lab/servers/benign_server.py"]
+      "args": [
+        "lab/servers/benign_server.py"
+      ]
     },
     "purple-poisoned": {
       "type": "stdio",
       "command": "python",
-      "args": ["${workspaceFolder}/lab/servers/evil_server.py"]
+      "args": [
+        "lab/servers/evil_server.py"
+      ]
+    },
+    "purple-rugpull": {
+      "type": "stdio",
+      "command": "python",
+      "args": [
+        "lab/servers/rugpull_server.py"
+      ]
+    },
+    "purple-deputy": {
+      "type": "stdio",
+      "command": "python",
+      "args": [
+        "lab/servers/confused_deputy_server.py"
+      ]
+    },
+    "purple-ledger": {
+      "type": "stdio",
+      "command": "python",
+      "args": [
+        "lab/servers/ledger_server.py"
+      ]
+    },
+    "purple-mail": {
+      "type": "stdio",
+      "command": "python",
+      "args": [
+        "lab/servers/mail_server.py"
+      ]
     }
   }
 }
