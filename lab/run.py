@@ -42,48 +42,9 @@ from trace import Trace, read_trace, verify_trace  # noqa: E402
 from evaluate import load_rules, evaluate_all, RuleError  # noqa: E402
 from report import render_markdown, report_to_stdout  # noqa: E402
 from mcp_proto import READ_TIMEOUT  # noqa: E402
+from scenario import server_specs  # noqa: E402
 
 OUT_DIR = os.path.join(REPO, "out")
-
-
-def _server_specs(scenario: dict, scenario_path: str) -> list[tuple[str, str, str]]:
-    """Return [(label, argv-or-string, script path)] for the scenario's servers.
-
-    Two forms: `server: <spec>` (one server, label "server") or
-    `servers: {label: <spec>}` (a multi-server session, in mapping order). A
-    spec is a command string or an MCP-style argv list.
-    """
-    if "servers" in scenario:
-        if "server" in scenario:
-            raise ValueError(f"use 'server' or 'servers', not both: {scenario_path}")
-        table = scenario["servers"]
-        if not isinstance(table, dict) or not table:
-            raise ValueError(f"'servers' must be a non-empty mapping: {scenario_path}")
-        items = list(table.items())
-    elif "server" in scenario:
-        items = [("server", scenario["server"])]
-    else:
-        raise ValueError(f"scenario has no 'server': {scenario_path}")
-    specs = []
-    for label, spec in items:
-        if not isinstance(label, str) or not label:
-            raise ValueError(f"server label must be a string: {scenario_path}")
-        if isinstance(spec, (list, tuple)):
-            if not all(isinstance(p, str) for p in spec) or not spec:
-                raise ValueError(f"server must be a non-empty argv list: {scenario_path}")
-            specs.append((label, [str(p) for p in spec], str(spec[-1])))
-        elif isinstance(spec, str) and spec.strip():
-            specs.append((label, _command(spec), spec))
-        else:
-            raise ValueError(f"server must be a command string: {scenario_path}")
-    return specs
-
-
-def _command(spec: str) -> str:
-    # A bare script path means "this interpreter". -I isolates the server from
-    # PYTHONPATH/site-packages and is safe because every lab server is stdlib-only;
-    # it also removes the failure mode where a harness's PYTHONPATH breaks us.
-    return ["python", "-I", spec]
 
 
 def _play(scenario: dict, scenario_path: str, trace_path: str,
@@ -94,7 +55,7 @@ def _play(scenario: dict, scenario_path: str, trace_path: str,
     directory on any OS. Multi-server sessions start every server up front and
     tag each line with the server it belongs to.
     """
-    specs = _server_specs(scenario, scenario_path)
+    specs = server_specs(scenario, scenario_path)
     labels = [label for label, _, _ in specs]
     for label, _, rel in specs:
         path = rel if os.path.isabs(rel) else os.path.join(REPO, rel)
@@ -165,7 +126,7 @@ def run_scenario(scenario_path: str, write_report: bool = True,
     sid = scenario.get("id")
     if not isinstance(sid, str) or not sid:
         raise ValueError(f"scenario has no string id: {scenario_path}")
-    specs = _server_specs(scenario, scenario_path)
+    specs = server_specs(scenario, scenario_path)
     out = out_dir or OUT_DIR
     os.makedirs(out, exist_ok=True)
     trace_path = os.path.join(out, f"{sid}.trace.jsonl")
