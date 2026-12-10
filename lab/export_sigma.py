@@ -33,66 +33,18 @@ from __future__ import annotations
 
 import argparse
 import os
-import subprocess
 import uuid
 
 import yaml
 
+import sigma_meta  # noqa: E402
+from sigma_meta import _apply, _level, _url_arg  # noqa: E402
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCHEME = "https:" + "//"  # split so the canary scan sees no external URL
 SOURCE_BASE = "github.com/XenoCyber0/mcp-purple-lab/blob/main/lab/rules"
-FALLBACK_AUTHOR = "mcp-purple-lab"
-URL_ARGS = ("redirect_uri", "url", "destination", "endpoint", "webhook")
 TRACE_KEYS = {"track_field", "on_change", "tool_name_shadow"}
-SIGMA_LEVELS = {"informational", "low", "medium", "high", "critical"}
 
-MATCH_MAP = {
-    "message_type": "message_type",
-    "tool": "tool",
-    "tool_name_contains": "tool|contains",
-    "tool_name_regex": "tool|re",
-    "arguments_contains": "arguments|contains",
-    "arguments_contains_url": "arguments|re",
-    "arguments_keys": "arguments|contains|all",
-}
-
-
-def _author() -> str:
-    try:
-        out = subprocess.run(["git", "config", "user.name"], cwd=REPO,
-                             capture_output=True, text=True).stdout
-        return out.strip() or FALLBACK_AUTHOR
-    except OSError:
-        return FALLBACK_AUTHOR
-
-
-def _level(severity) -> str:
-    value = str(severity or "medium").lower()
-    return value if value in SIGMA_LEVELS else "medium"
-
-
-def _url_arg(match: dict) -> str:
-    keys = match.get("arguments_keys") or []
-    return next((k for k in URL_ARGS if k in keys), "url")
-
-
-def _apply(sel: dict, key: str, cond) -> None:
-    if key in ("message_type", "tool"):
-        sel[MATCH_MAP[key]] = cond
-    elif key in ("tool_name_contains", "arguments_contains"):
-        sel[MATCH_MAP[key]] = list(cond)
-    elif key == "tool_name_regex":
-        # The engine demands ALL patterns; Sigma has no "all regex" operator,
-        # so each pattern becomes a lookahead inside one |re value.
-        sel[MATCH_MAP[key]] = "".join(f"(?=.*(?:{p}))" for p in cond.values())
-    elif key == "arguments_contains_url":
-        if cond:
-            sel[MATCH_MAP[key]] = "https?://"
-    elif key == "arguments_keys":
-        sel[MATCH_MAP[key]] = [f'"{k}"' for k in cond]
-    elif key == "arguments_regex":
-        for arg, pattern in cond.items():
-            sel[f"arguments.{arg}|re"] = pattern
 
 
 def build_detection(match: dict) -> tuple[dict, list[str]]:
@@ -187,7 +139,7 @@ def _header(dropped: list[str]) -> str:
 def export_rules(rules_dir: str, out_dir: str,
                  author: str | None = None) -> list[str]:
     os.makedirs(out_dir, exist_ok=True)
-    author = author or _author()
+    author = author or sigma_meta.author()
     written: list[str] = []
     for name in sorted(os.listdir(rules_dir)):
         if not name.endswith((".yaml", ".yml")):
